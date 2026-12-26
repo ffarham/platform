@@ -1,0 +1,56 @@
+#cloud-config
+# Runs once on first boot. The server is never configured by hand: to change
+# anything here, edit this file and let Terraform replace the server.
+
+package_update: true
+package_upgrade: true
+packages:
+  - ca-certificates
+  - curl
+  - unattended-upgrades
+
+ssh_pwauth: false
+disable_root: true
+
+users:
+  - name: deploy
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ${deploy_public_key}
+%{ if length(admin_public_keys) > 0 ~}
+  - name: admin
+    shell: /bin/bash
+    lock_passwd: true
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys:
+%{ for key in admin_public_keys ~}
+      - ${key}
+%{ endfor ~}
+%{ endif ~}
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/10-hardening.conf
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      AllowUsers deploy%{ if length(admin_public_keys) > 0 } admin%{ endif }
+
+runcmd:
+  # Docker Engine + compose plugin.
+  - curl -fsSL https://get.docker.com | sh
+  - usermod -aG docker deploy
+
+  # cloudflared runs on the host (not in Docker) so SSH through the tunnel
+  # keeps working even if Docker is broken.
+  - mkdir -p --mode=0755 /usr/share/keyrings
+  - curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg -o /usr/share/keyrings/cloudflare-main.gpg
+  - echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' > /etc/apt/sources.list.d/cloudflared.list
+  - apt-get update && apt-get install -y cloudflared
+  - cloudflared service install ${tunnel_token}
+
+  # Each project deploys into /opt/apps/<project>.
+  - install -d -o deploy -g deploy -m 0750 /opt/apps
+
+  - systemctl restart ssh
