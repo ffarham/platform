@@ -10,3 +10,6 @@ apps = {
     port     = 8103
   }
 }
+
+# Break-glass admin access (key already in the Hetzner project).
+admin_ssh_key_name = "Hetzner"
