@@ -41,8 +41,10 @@ The project's compose file must publish its port on `127.0.0.1` only, and its CI
 
 CI runs Terraform after this. The first apply is local because CI isn't set up yet.
 
-Prerequisites, all in the 1Password `dev` vault (see `op.env` for exact item and field names):
-`hetzner`, `cloudflare` (with `account_id`, `zone_id`), `r2-tfstate`, `deploy-ssh`.
+Prerequisites, all in the 1Password `dev` vault (see `op.env` for exact field names):
+`hetzner-api key`, `cloudflare-api` (with `account_id`, `zone_id`), `cloudflare-r2-api`, `hetzner-ci-ssh` (an SSH Key item).
+
+Set up by hand, not by Terraform (Terraform needs them before it can run): the Cloudflare API token, the R2 bucket `terraform-state` and its access keys, and the CI deploy SSH key.
 
 ```bash
 cd terraform
