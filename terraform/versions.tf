@@ -21,7 +21,7 @@ terraform {
   #   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY  (R2 API token for the bucket)
   #   AWS_ENDPOINT_URL_S3=https://<account_id>.r2.cloudflarestorage.com
   backend "s3" {
-    bucket = "tfstate"
+    bucket = "terraform-state"
     key    = "platform/terraform.tfstate"
     region = "auto"
 
