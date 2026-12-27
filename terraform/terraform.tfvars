@@ -13,3 +13,7 @@ apps = {
 
 # Break-glass admin access (key already in the Hetzner project).
 admin_ssh_key_name = "Hetzner"
+
+# Emails allowed through Cloudflare Access to SSH in as admin (browser login
+# with a one-time code), alongside CI's service token.
+admin_emails = ["farham329@gmail.com"]
