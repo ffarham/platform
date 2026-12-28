@@ -1,0 +1,64 @@
+# Keeps this repo's GitHub settings in code. .github/settings/environments.json
+# is the source of truth:
+#   - pull requests: the file is validated, with no secrets
+#   - merge to main: the file is applied with the github-admin token
+#
+# The admin token (a fine-grained GitHub token with Administration: Read and
+# write on the selected repos) lives in 1Password and is read only from main,
+# through the production environment.
+
+name: github-settings
+
+on:
+  pull_request:
+    paths:
+      - ".github/settings/**"
+      - ".github/scripts/apply-github-settings.sh"
+      - ".github/workflows/github-settings.yml"
+  push:
+    branches: [main]
+    paths:
+      - ".github/settings/**"
+      - ".github/scripts/apply-github-settings.sh"
+      - ".github/workflows/github-settings.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: github-settings-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate environments.json
+        run: |
+          jq -e '
+            (.environments | type == "object") and
+            all(.environments[];
+              (.reviewers | type == "array") and
+              (.deployment_branches | type == "array" and length > 0))
+          ' .github/settings/environments.json > /dev/null
+          echo "environments.json is valid"
+
+  apply:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+      GH_TOKEN: op://dev/github-admin/credential
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50 # v4.1.0
+
+      - name: Apply settings
+        run: op run -- bash .github/scripts/apply-github-settings.sh
+
+      - name: Check nothing drifted
+        run: op run -- bash .github/scripts/apply-github-settings.sh --check
