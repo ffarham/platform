@@ -47,7 +47,7 @@ All applies run in CI (`.github/workflows/terraform.yml`):
 
 CI resolves `op.env` with the 1Password service account `ci` (read-only on the `dev` vault). Its token is the repo secret `OP_SERVICE_ACCOUNT_TOKEN`, the only secret kept in GitHub.
 
-Set up by hand, not by Terraform (Terraform needs them before it can run): the Cloudflare API token, the R2 bucket `terraform-state` and its access keys, the CI deploy SSH key, and the `ci` service account. The 1Password items are `hetzner-api key`, `cloudflare-api` (with `account_id`, `zone_id`), `cloudflare-r2-api` and `hetzner-ci-ssh` (an SSH Key item); see `op.env` for field names.
+Set up by hand, not by Terraform (Terraform needs them before it can run): the Cloudflare API token, the R2 bucket `terraform-state` and its access keys, the CI deploy SSH key, and the `ci` service account. The 1Password items are `hetzner-api`, `cloudflare-api` (with `account_id`, `zone_id`), `cloudflare-r2-api` and `hetzner-ci-ssh` (an SSH Key item); see `op.env` for field names.
 
 After the first apply, save CI's Access service token (outputs `ci_access_client_id` and `ci_access_client_secret`) to 1Password.
 
