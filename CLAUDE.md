@@ -5,7 +5,8 @@ Shared infrastructure for Farham's personal projects: one Hetzner server (CPX02,
 ## How changes ship
 
 - Every change is a PR to `main`. Farham reviews and merges every PR; nothing here auto-merges.
-- `terraform-ci` checks PRs with no secrets: `terraform fmt -check -recursive` and `terraform validate` (after `terraform init -backend=false`).
+- `ci` checks every PR with no secrets: `terraform fmt -check -recursive` and `terraform validate` (after `terraform init -backend=false`).
+- `agent-review` runs review rounds on PRs once `ci` passes.
 - `terraform-deploy` plans and applies on merge to `main`. There is no other approval, so the PR is the only review: say in the PR description exactly what the apply will create, change or destroy.
 
 ## Rules

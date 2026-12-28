@@ -1,33 +1,28 @@
-# Checks every pull request without any secrets: formatting and validation
-# only. Secrets exist only in terraform-deploy.yml, which runs from main.
+# Checks every pull request, with no secrets. This is the `ci` check that the
+# review loop (agent-review.yml) waits for.
 #
-# There is deliberately no plan here. A plan needs credentials, and a PR can
-# change this workflow or the Terraform code to leak whatever credentials it
-# is given. The plan is shown after merge, before you approve the apply.
+# There is deliberately no Terraform plan here. A plan needs credentials, and
+# a PR can change this workflow or the Terraform code to leak whatever it is
+# given. terraform-deploy.yml plans and applies after merge, from main.
 
-name: terraform-ci
+name: ci
 
 on:
   pull_request:
-    paths:
-      - "terraform/**"
-      - "op.env"
-      - ".github/workflows/terraform-*.yml"
 
 concurrency:
-  group: terraform-ci-${{ github.event.pull_request.number }}
+  group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
-defaults:
-  run:
-    working-directory: terraform
-
 jobs:
-  check:
+  ci:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
