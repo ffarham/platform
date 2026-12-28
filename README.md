@@ -117,12 +117,6 @@ To undo a change, revert the PR; the next run applies the revert. Check before m
 
 CI resolves `op.env` with the 1Password service account `ci`. Its token, `OP_SERVICE_ACCOUNT_TOKEN`, is an **environment secret** on `production`, which only accepts runs from `main`, so GitHub hands the token to nothing else.
 
-## Repo settings
-
-GitHub settings for this repo live in `.github/settings/`, and `github-settings.yml` applies them: it validates the files on PRs (no secrets) and applies them on merge to main. Today that covers `environments.json`; rulesets will follow.
-
-To see whether the live settings still match the files, run `GITHUB_REPOSITORY=ffarham/platform bash .github/scripts/apply-github-settings.sh --check`. It only reads.
-
 ## Manual setup
 
 Terraform can't create the credentials it runs with, so these are done by hand, once. Every secret goes straight into the 1Password `dev` vault and never into GitHub, a file or a chat. Follow the steps in order to rebuild from scratch.
@@ -136,7 +130,6 @@ Terraform can't create the credentials it runs with, so these are done by hand, 
 | `cloudflare-r2-api` | `access_key_id`, `secret_access_key`, `endpoint` | Terraform state backend |
 | `hetzner-ci-ssh` | SSH Key item: `public key`, `private key` | Terraform (public half); deploys (private half) |
 | `cloudflare-access-ci` | `client_id` (including `.access`), `credential` | Deploys, to pass Cloudflare Access |
-| `github-admin` | `credential` | `github-settings` workflow, to apply repo settings |
 | `hetzner-default-ssh` | SSH Key item | You, for admin SSH |
 
 `op.env` holds the exact references Terraform uses.
@@ -168,14 +161,18 @@ In 1Password, create an **SSH Key** item `hetzner-ci-ssh` (New Item → SSH Key 
 ### GitHub
 
 1. **1Password service account:** in the 1Password web app, Developer → Service Accounts → New, named `ci`, with **read-only** access to the `dev` vault. Vault access can't be changed after creation.
-2. **Admin token for repo settings:** GitHub → Settings → Developer settings → Fine-grained tokens → Generate:
-   - Repository access: **Only select repositories**, ticking `platform` and `personal-website`
-   - Permissions: **Administration: Read and write**
-   - Expiration: 1 year
+2. **`production` environment:** Settings → Environments → New environment → `production`.
+   - **Deployment branches and tags:** Selected branches and tags → add `main`. This is what keeps the 1Password token away from every other branch.
+   - **Required reviewers:** none. Merging is the approval.
 
-   Save it as `github-admin` / `credential` and set the item's expiry date. The `github-settings` workflow uses it to apply `.github/settings/`.
-3. **`production` environment:** defined in `.github/settings/environments.json` and applied by the `github-settings` workflow. The workflow itself needs `production` to exist before it can run, so on a fresh repo create it once by hand (Settings → Environments → New environment → `production`, deployment branches: `main`), then let the workflow take over.
-4. **Environment secret:** store the service account's token on `production`, never as a repo secret (a repo secret reaches every branch):
+   Or with the CLI:
+   ```bash
+   gh api -X PUT repos/ffarham/platform/environments/production --input - <<'EOF'
+   {"reviewers":[],"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
+   EOF
+   gh api -X POST repos/ffarham/platform/environments/production/deployment-branch-policies -f name=main -f type=branch
+   ```
+3. **Environment secret:** store the service account's token on `production`, never as a repo secret (a repo secret reaches every branch):
    ```bash
    gh secret set OP_SERVICE_ACCOUNT_TOKEN --repo ffarham/platform --env production
    ```

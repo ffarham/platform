@@ -1,9 +1,0 @@
-{
-  "environments": {
-    "production": {
-      "description": "Runs from main only, so the 1Password token never reaches branches or PRs. Merging is the approval, so there are no reviewers.",
-      "reviewers": [],
-      "deployment_branches": ["main"]
-    }
-  }
-}
