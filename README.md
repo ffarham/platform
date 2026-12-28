@@ -1,6 +1,6 @@
 # platform
 
-Shared infrastructure for personal projects: one Hetzner ARM server, reachable only through a Cloudflare Tunnel. Projects deploy onto it from their own repos' CI.
+Shared infrastructure for personal projects: one Hetzner x86 server (CPX02, Helsinki), reachable only through a Cloudflare Tunnel. Projects deploy onto it from their own repos' CI.
 
 ```
 Internet ──► Cloudflare (DNS, TLS, Access) ──► tunnel "platform" ──► cloudflared (host service)

@@ -14,14 +14,15 @@ variable "platform_domain" {
 }
 
 variable "server_type" {
-  description = "Hetzner server type. CAX = Ampere ARM; images must be built for linux/arm64."
+  description = "Hetzner server type. CPX = AMD x86, so images must be built for linux/amd64."
   type        = string
-  default     = "cax11"
+  default     = "cpx02"
 }
 
 variable "location" {
-  type    = string
-  default = "fsn1"
+  description = "Hetzner location. hel1 (Helsinki) is the cheapest EU location for CPX."
+  type        = string
+  default     = "hel1"
 }
 
 variable "deploy_ssh_public_key" {
