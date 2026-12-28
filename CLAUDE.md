@@ -4,7 +4,7 @@ Shared infrastructure for Farham's personal projects: one Hetzner server (CPX02,
 
 ## How changes ship
 
-- Every change is a PR to `main`. Farham reviews and merges every PR; nothing here auto-merges.
+- Every change is a PR to `main`, and nothing merges without Farham's code-owner approval plus green `ci` and `claude-review`. Agent PRs have auto-merge turned on, so they merge as soon as Farham approves, and the merge deploys. Farham's own PRs are merged by hand with the admin bypass.
 - `ci` checks every PR with no secrets: `terraform fmt -check -recursive` and `terraform validate` (after `terraform init -backend=false`).
 - `agent-review` runs review rounds on PRs once `ci` passes.
 - `terraform-deploy` plans and applies on merge to `main`. There is no other approval, so the PR is the only review: say in the PR description exactly what the apply will create, change or destroy.
@@ -20,6 +20,7 @@ Shared infrastructure for Farham's personal projects: one Hetzner server (CPX02,
   - never pass secrets to jobs triggered by pull requests
   - never check out PR code in a job that has secrets
   - give each job the narrowest `permissions:` it needs
+- **Agents can't change `.github/workflows/`**: the Claude GitHub App has no `workflows` permission, so GitHub rejects the push. If an issue needs a workflow change, the Planner says so and labels it `needs-human` instead of planning it.
 - **Pin every GitHub Action to a full commit SHA** with the version in a comment, as the existing workflows do.
 - **Mark anything secret-derived `sensitive`**, so it stays out of plan output; run summaries on this repo are public.
 - **Keep the firewall with zero inbound rules.** All traffic arrives through the tunnel.

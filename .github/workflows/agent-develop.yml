@@ -52,7 +52,7 @@ jobs:
           branch_prefix: "agent/"
           claude_args: |
             --max-turns 60
-            --allowedTools "Read,Glob,Grep,Edit,Write,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git checkout -b agent/*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(terraform fmt:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh pr create:*),Bash(gh pr view:*)"
+            --allowedTools "Read,Glob,Grep,Edit,Write,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git checkout -b agent/*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(terraform fmt:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr merge --auto --squash:*)"
           prompt: |
             You are the Author for ${{ github.repository }}. Read CLAUDE.md and README.md first,
             and follow them exactly.
@@ -77,7 +77,10 @@ jobs:
                - body: a line `Closes #${{ github.event.issue.number }}`, a short summary of the
                  change, and a section **Effect on deploy** saying exactly what the apply will
                  create, change or destroy, with any server replacement at the top
-            6. Run `gh issue edit ${{ github.event.issue.number }} --remove-label agent:ready --remove-label plan-proposed`
+            6. Turn on auto-merge with `gh pr merge --auto --squash <PR URL>`. The ruleset still
+               requires ffarham's approval and green checks, so this only saves the final click.
+               If it fails, say so in the issue comment below and carry on.
+            7. Run `gh issue edit ${{ github.event.issue.number }} --remove-label agent:ready --remove-label plan-proposed`
                and comment the PR link on the issue.
 
             If the plan turns out to be wrong or impossible, don't improvise: comment what you
