@@ -1,0 +1,30 @@
+name: Change
+description: Something to build or change. Agents work from this, so be specific about what "done" means.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What's wrong or missing, and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Checkable statements that are true when this is done. The Verifier tests these after deploy.
+      placeholder: |
+        - `curl -sI https://api.mystudentloan.uk` reaches the tunnel (502 until the app is deployed)
+        - The plan only adds resources; nothing is replaced
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: Related things this issue should not touch.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Links, constraints, or ideas about the approach.
