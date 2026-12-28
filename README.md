@@ -109,13 +109,25 @@ The project's compose file must publish its port on `127.0.0.1` only, and its CI
 
 Secrets exist only in jobs running from `main`. Pull requests never receive any, so a branch can't leak credentials whatever it changes.
 
-1. **Open a PR.** `terraform-ci.yml` checks formatting and validates, with no secrets.
+1. **Open a PR.** `ci.yml` checks formatting and validates, with no secrets. On PRs from Farham or the agents, `agent-review.yml` then runs review rounds (see below).
 2. **Merge to main** once you've reviewed the code. Merging is the approval.
 3. **`terraform-deploy.yml` plans and applies**, and shows the plan in the Actions run summary.
 
 To undo a change, revert the PR; the next run applies the revert. Check before merging whether a PR edits `cloud-init.yaml.tftpl` or the server settings: those replace the server, which means a few minutes of downtime (it holds no data, so nothing is lost).
 
 CI resolves `op.env` with the 1Password service account `ci`. Its token, `OP_SERVICE_ACCOUNT_TOKEN`, is an **environment secret** on `production`, which only accepts runs from `main`, so GitHub hands the token to nothing else.
+
+## Agents
+
+Work on this repo goes through GitHub issues and three agent workflows, all running as the Claude GitHub App (`claude[bot]`):
+
+| Workflow | Starts when | Does |
+|---|---|---|
+| `agent-triage.yml` | Farham adds `agent:triage` to an issue | Posts a plan, or questions (`needs-info`). Labels it `plan-proposed`. |
+| `agent-develop.yml` | Farham adds `agent:ready` | Implements the plan on an `agent/<issue>-…` branch and opens a PR |
+| `agent-review.yml` | `ci` passes on a PR | Posts review round N and sets the `claude-review` status. On agent PRs with blocking findings, the Author fixes them and pushes, which starts the next round. At most 3 rounds, then `needs-human`. |
+
+Farham approves plans and merges every PR. Agents never get infrastructure secrets: their only credential is the Claude token, an environment secret on `agents`, which accepts runs from `main` only. Issue and `workflow_run` events always run the workflow files from `main`, so a PR can't change its own review. Set the repo variable `AGENTS_ENABLED` to `false` to stop every agent at once.
 
 ## Manual setup
 
