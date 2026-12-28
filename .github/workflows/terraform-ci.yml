@@ -1,9 +1,9 @@
-# Checks and plans every pull request, and posts the plan as a PR comment.
-# Nothing is changed: applying happens in terraform-deploy.yml after merge.
+# Checks every pull request without any secrets: formatting and validation
+# only. Secrets exist only in terraform-deploy.yml, which runs from main.
 #
-# Secrets come from 1Password at run time: `op run` resolves the references in
-# op.env using the read-only `ci` service account, and masks their values in
-# the logs. OP_SERVICE_ACCOUNT_TOKEN is the only secret stored in GitHub.
+# There is deliberately no plan here. A plan needs credentials, and a PR can
+# change this workflow or the Terraform code to leak whatever credentials it
+# is given. The plan is shown after merge, before you approve the apply.
 
 name: terraform-ci
 
@@ -14,8 +14,6 @@ on:
       - "op.env"
       - ".github/workflows/terraform-*.yml"
 
-# A newer push to the same PR supersedes an older plan. Terraform's state lock
-# keeps a plan and an apply from overlapping.
 concurrency:
   group: terraform-ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -23,62 +21,26 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  TF_IN_AUTOMATION: "1"
-  TF_INPUT: "0"
-  OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
-
 defaults:
   run:
     working-directory: terraform
 
 jobs:
-  plan:
-    # Fork PRs get no secrets, so only plan branches pushed to this repo.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+  check:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: 1.17.3
           terraform_wrapper: false
-      - uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50 # v4.1.0
 
       - name: Check formatting
         run: terraform fmt -check -recursive
 
+      # -backend=false: download and verify providers without touching state.
       - name: Init
-        run: op run --env-file=../op.env -- terraform init
+        run: terraform init -backend=false
 
       - name: Validate
         run: terraform validate -no-color
-
-      - name: Plan
-        run: |
-          op run --env-file=../op.env -- terraform plan -no-color -lock-timeout=5m -out=tfplan
-          op run --env-file=../op.env -- terraform show -no-color tfplan > plan.txt
-
-      - name: Comment plan on the PR
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          {
-            echo "### Terraform plan"
-            echo
-            grep -E '^(Plan:|No changes\.)' plan.txt || true
-            echo
-            echo "<details><summary>Full plan</summary>"
-            echo
-            echo '```'
-            head -c 60000 plan.txt
-            echo '```'
-            echo "</details>"
-            echo
-            echo "_Commit ${GITHUB_SHA::7}. Applies after merge to main and approval of the \`production\` environment._"
-          } > comment.md
-          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file comment.md --edit-last --create-if-none
