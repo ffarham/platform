@@ -1,0 +1,3 @@
+# Every file in this repo controls shared infrastructure, so every change
+# needs Farham's review. The ruleset on main enforces code-owner review.
+* @ffarham
