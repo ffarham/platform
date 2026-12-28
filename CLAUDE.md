@@ -20,6 +20,7 @@ Shared infrastructure for Farham's personal projects: one Hetzner server (CPX02,
   - never pass secrets to jobs triggered by pull requests
   - never check out PR code in a job that has secrets
   - give each job the narrowest `permissions:` it needs
+- **Agents can't change `.github/workflows/`**: the Claude GitHub App has no `workflows` permission, so GitHub rejects the push. If an issue needs a workflow change, the Planner says so and labels it `needs-human` instead of planning it.
 - **Pin every GitHub Action to a full commit SHA** with the version in a comment, as the existing workflows do.
 - **Mark anything secret-derived `sensitive`**, so it stays out of plan output; run summaries on this repo are public.
 - **Keep the firewall with zero inbound rules.** All traffic arrives through the tunnel.
