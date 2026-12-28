@@ -16,7 +16,7 @@ Hetzner server: Ubuntu 24.04, Docker, firewall with zero inbound rules.
 |---|---|
 | `terraform/server.tf` | Server, deny-all firewall, SSH keys |
 | `terraform/tunnel.tf` | Tunnel, ingress rules, DNS records |
-| `terraform/access.tf` | Cloudflare Access for SSH: CI service token, optional admin emails |
+| `terraform/access.tf` | Cloudflare Access for SSH: CI service token policy, optional admin emails |
 | `terraform/cloud-init.yaml.tftpl` | First-boot setup: Docker, cloudflared, `deploy` user, SSH hardening |
 | `terraform/terraform.tfvars` | Non-secret config, including the `apps` routing table |
 | `op.env` | 1Password references for every secret Terraform needs |
@@ -47,9 +47,7 @@ All applies run in CI (`.github/workflows/terraform.yml`):
 
 CI resolves `op.env` with the 1Password service account `ci` (read-only on the `dev` vault). Its token is the repo secret `OP_SERVICE_ACCOUNT_TOKEN`, the only secret kept in GitHub.
 
-Set up by hand, not by Terraform (Terraform needs them before it can run): the Cloudflare API token, the R2 bucket `terraform-state` and its access keys, the CI deploy SSH key, and the `ci` service account. The 1Password items are `hetzner-api`, `cloudflare-api` (with `account_id`, `zone_id`), `cloudflare-r2-api` and `hetzner-ci-ssh` (an SSH Key item); see `op.env` for field names.
-
-After the first apply, save CI's Access service token (outputs `ci_access_client_id` and `ci_access_client_secret`) to 1Password.
+Set up by hand, not by Terraform (Terraform needs them before it can run): the Cloudflare API token, the R2 bucket `terraform-state` and its access keys, the CI deploy SSH key, the CI Access service token `platform-ci-deploy` (Cloudflare Zero Trust → Access → Service credentials; Terraform looks it up by name), and the `ci` service account. The 1Password items are `hetzner-api`, `cloudflare-api` (with `account_id`, `zone_id`), `cloudflare-r2-api`, `hetzner-ci-ssh` (an SSH Key item) and `cloudflare-access-ci` (`client_id`, `client_secret`); see `op.env` for field names.
 
 Check it worked: the Cloudflare dashboard shows the `platform` tunnel as Healthy within a few minutes, and `https://api.farhamahmad.com` returns 404 from the tunnel instead of 530.
 

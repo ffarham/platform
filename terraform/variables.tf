@@ -30,6 +30,12 @@ variable "deploy_ssh_public_key" {
   type        = string
 }
 
+variable "ci_access_service_token_name" {
+  description = "Name of the Cloudflare Access service token CI uses for SSH (created by hand)."
+  type        = string
+  default     = "platform-ci-deploy"
+}
+
 variable "admin_ssh_key_name" {
   description = "Optional name of an SSH key already in the Hetzner project, for break-glass admin access."
   type        = string
