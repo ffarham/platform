@@ -115,14 +115,93 @@ All applies run in CI (`.github/workflows/terraform.yml`):
 
 CI resolves `op.env` with the 1Password service account `ci` (read-only on the `dev` vault). Its token is the repo secret `OP_SERVICE_ACCOUNT_TOKEN`, the only secret kept in GitHub.
 
-Set up by hand, not by Terraform (Terraform needs them before it can run): the Cloudflare API token, the R2 bucket `terraform-state` and its access keys, the CI deploy SSH key, the CI Access service token `platform-ci-deploy` (Cloudflare Zero Trust → Access → Service credentials; Terraform looks it up by name), and the `ci` service account. The 1Password items are `hetzner-api`, `cloudflare-api` (with `account_id`, `zone_id`), `cloudflare-r2-api`, `hetzner-ci-ssh` (an SSH Key item) and `cloudflare-access-ci` (`client_id`, `credential`); see `op.env` for field names.
+## Manual setup
 
-Check it worked: the Cloudflare dashboard shows the `platform` tunnel as Healthy within a few minutes, and `https://api.farhamahmad.com` returns 404 from the tunnel instead of 530.
+Terraform can't create the credentials it runs with, so these are done by hand, once. Every secret goes straight into the 1Password `dev` vault and never into GitHub, a file or a chat. Follow the steps in order to rebuild from scratch.
+
+### 1Password items (`dev` vault)
+
+| Item | Fields | Used by |
+|---|---|---|
+| `hetzner-api` | `credential` | Terraform (Hetzner) |
+| `cloudflare-api` | `credential`, `account_id`, `zone_id` | Terraform (Cloudflare) |
+| `cloudflare-r2-api` | `access_key_id`, `secret_access_key`, `endpoint` | Terraform state backend |
+| `hetzner-ci-ssh` | SSH Key item: `public key`, `private key` | Terraform (public half); deploys (private half) |
+| `cloudflare-access-ci` | `client_id` (including `.access`), `credential` | Deploys, to pass Cloudflare Access |
+| `hetzner-default-ssh` | SSH Key item | You, for admin SSH |
+
+`op.env` holds the exact references Terraform uses.
+
+### Hetzner
+
+1. Create a Cloud project.
+2. **API token:** Security → API tokens → Generate, with **Read & Write**. Save it as `hetzner-api` / `credential`.
+3. **Admin SSH key:** Security → SSH keys → Add, using the public half of `hetzner-default-ssh`, and name it `Hetzner`. Terraform looks it up by that name (`admin_ssh_key_name`). It goes on the `admin` user and is also what Hetzner's rescue mode uses.
+
+### Cloudflare
+
+1. **API token:** My Profile → API Tokens → Create Token → Custom. Save it as `cloudflare-api` / `credential`, along with `account_id` and `zone_id` (the zone is farhamahmad.com; both IDs are on the domain's Overview page).
+   - Account → Cloudflare Tunnel: Edit
+   - Account → Access: Apps and Policies: Edit
+   - Account → Access: Service Tokens: Edit
+   - Account → Cloudflare Pages: Edit (for later frontend deploys)
+   - Zone → DNS: Edit, limited to farhamahmad.com and mystudentloan.uk
+2. **R2 state bucket:** R2 → Create bucket `terraform-state` (location: Western Europe, Standard storage).
+3. **R2 API token:** R2 → Manage API tokens → Create, with **Object Read & Write** limited to the `terraform-state` bucket. Save it as `cloudflare-r2-api`. The `endpoint` is `https://<account_id>.r2.cloudflarestorage.com`.
+4. **CI service token:** Zero Trust → Access → Service credentials → Service Tokens → Create, named exactly `platform-ci-deploy`, with a 1-year duration. The secret is shown once. Save it as `cloudflare-access-ci` (`client_id`, `credential`) and set the item's expiry date. Terraform looks the token up by name and attaches the CI policy to it.
+
+Terraform creates the DNS record for every hostname it routes. If a hostname already has a record Terraform doesn't manage (one made by hand, or left behind after Terraform state was lost), delete it first, or the apply fails on the duplicate.
+
+### CI deploy key
+
+In 1Password, create an **SSH Key** item `hetzner-ci-ssh` (New Item → SSH Key → Generate, Ed25519). Terraform puts the public half on the `deploy` user. Deploys read the private half as `private key?ssh-format=openssh`.
+
+### GitHub
+
+1. **1Password service account:** in the 1Password web app, Developer → Service Accounts → New, named `ci`, with **read-only** access to the `dev` vault. Vault access can't be changed after creation.
+2. **Repo secret:** store its token as `OP_SERVICE_ACCOUNT_TOKEN`, the only secret in GitHub:
+   ```bash
+   gh secret set OP_SERVICE_ACCOUNT_TOKEN --repo ffarham/platform
+   ```
+3. **`production` environment:** you as the required reviewer, deploys from `main` only:
+   ```bash
+   gh api -X PUT repos/ffarham/platform/environments/production --input - <<'EOF'
+   {"reviewers":[{"type":"User","id":55412683}],"prevent_self_review":false,
+    "deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
+   EOF
+   gh api -X POST repos/ffarham/platform/environments/production/deployment-branch-policies -f name=main -f type=branch
+   ```
+
+### Your laptop (admin SSH)
+
+1. Install cloudflared: `brew install cloudflared`.
+2. In the 1Password app, turn on Settings → Developer → **Use the SSH agent**.
+3. Expose only the admin key to the agent, in `~/.config/1Password/ssh/agent.toml`:
+   ```toml
+   [[ssh-keys]]
+   item = "hetzner-default-ssh"
+   vault = "dev"
+   ```
+4. Add a host entry to `~/.ssh/config`, scoped to this host so other hosts are unaffected:
+   ```
+   Host ssh.farhamahmad.com
+     User admin
+     ProxyCommand cloudflared access ssh --hostname %h
+     IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+   ```
+5. Run `ssh ssh.farhamahmad.com`. The flow is: log in to Cloudflare Access with an emailed code (your address is in `admin_emails`; sessions last 1 hour), approve the key in 1Password, and you're in as `admin`.
+
+### Check it worked
+
+- Cloudflare → Zero Trust → Networks → Tunnels shows `platform` as **Healthy**.
+- `https://api.farhamahmad.com` returns **502** until the API is deployed: the tunnel works but nothing is listening yet. A 530 would mean the tunnel is down.
+- `https://ssh.farhamahmad.com` redirects to the Cloudflare Access login.
+- Admin SSH works, and on the server `cloud-init status` says `done`.
 
 ## Break-glass access
 
-- **Through the tunnel:** set `admin_emails` (and `admin_ssh_key_name` for a Hetzner project key), apply, then `ssh -o ProxyCommand="cloudflared access ssh --hostname %h" admin@ssh.farhamahmad.com`.
-- **Tunnel down:** use the Hetzner Cloud console (browser terminal), or `terraform apply -replace=hcloud_server.platform` to rebuild.
+- **Through the tunnel:** `ssh ssh.farhamahmad.com`, as set up above.
+- **Tunnel down:** use the Hetzner Console's web console (reset the root password there first), rescue mode with the `Hetzner` key, or `terraform apply -replace=hcloud_server.platform` through a PR to rebuild.
 
 ## Notes
 
