@@ -37,29 +37,19 @@ my-student-loan-api = {
 
 The project's compose file must publish its port on `127.0.0.1` only, and its CI deploys over SSH through the tunnel.
 
-## First apply (run by you, once)
+## Changing infrastructure
 
-CI runs Terraform after this. The first apply is local because CI isn't set up yet.
+All applies run in CI (`.github/workflows/terraform.yml`):
 
-Prerequisites, all in the 1Password `dev` vault (see `op.env` for exact field names):
-`hetzner-api key`, `cloudflare-api` (with `account_id`, `zone_id`), `cloudflare-r2-api`, `hetzner-ci-ssh` (an SSH Key item).
+1. Open a PR. CI posts the plan as a PR comment.
+2. Merge to main. The apply job waits for approval of the `production` environment.
+3. Approve it in the Actions run. CI re-plans against the current state and applies.
 
-Set up by hand, not by Terraform (Terraform needs them before it can run): the Cloudflare API token, the R2 bucket `terraform-state` and its access keys, and the CI deploy SSH key.
+CI resolves `op.env` with the 1Password service account `ci` (read-only on the `dev` vault). Its token is the repo secret `OP_SERVICE_ACCOUNT_TOKEN`, the only secret kept in GitHub.
 
-```bash
-cd terraform
+Set up by hand, not by Terraform (Terraform needs them before it can run): the Cloudflare API token, the R2 bucket `terraform-state` and its access keys, the CI deploy SSH key, and the `ci` service account. The 1Password items are `hetzner-api key`, `cloudflare-api` (with `account_id`, `zone_id`), `cloudflare-r2-api` and `hetzner-ci-ssh` (an SSH Key item); see `op.env` for field names.
 
-# Delete any existing api.farhamahmad.com DNS record from the old Pi tunnel
-# first (Cloudflare dashboard → DNS), or the apply fails on the duplicate.
-
-op run --env-file=../op.env -- terraform init
-op run --env-file=../op.env -- terraform plan -out=tfplan
-op run --env-file=../op.env -- terraform apply tfplan
-
-# Save the CI's Access service token to 1Password as dev/cf-access-ci:
-terraform output ci_access_client_id
-terraform output -raw ci_access_client_secret
-```
+After the first apply, save CI's Access service token (outputs `ci_access_client_id` and `ci_access_client_secret`) to 1Password.
 
 Check it worked: the Cloudflare dashboard shows the `platform` tunnel as Healthy within a few minutes, and `https://api.farhamahmad.com` returns 404 from the tunnel instead of 530.
 
