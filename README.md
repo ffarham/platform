@@ -107,7 +107,7 @@ The project's compose file must publish its port on `127.0.0.1` only, and its CI
 
 ## Changing infrastructure
 
-All applies run in CI (`.github/workflows/terraform.yml`):
+All Terraform runs happen in CI: `terraform-ci.yml` plans pull requests and `terraform-deploy.yml` applies merges to main.
 
 1. Open a PR. CI posts the plan as a PR comment.
 2. Merge to main. The apply job waits for approval of the `production` environment.
