@@ -1,10 +1,14 @@
 # SSH through the tunnel is gated by Cloudflare Access. CI authenticates with a
 # service token; admins (optional) log in through the browser.
 
-resource "cloudflare_zero_trust_access_service_token" "ci_deploy" {
+# The CI service token is created by hand in the Cloudflare dashboard and its
+# client ID and secret go straight into 1Password. Terraform only looks it up
+# by name, so the secret never passes through Terraform or its state.
+data "cloudflare_zero_trust_access_service_token" "ci_deploy" {
   account_id = var.cloudflare_account_id
-  name       = "platform-ci-deploy"
-  duration   = "8760h"
+  filter = {
+    name = var.ci_access_service_token_name
+  }
 }
 
 resource "cloudflare_zero_trust_access_policy" "ci_deploy" {
@@ -12,7 +16,7 @@ resource "cloudflare_zero_trust_access_policy" "ci_deploy" {
   name       = "platform-ssh-ci"
   decision   = "non_identity"
   include = [{
-    service_token = { token_id = cloudflare_zero_trust_access_service_token.ci_deploy.id }
+    service_token = { token_id = data.cloudflare_zero_trust_access_service_token.ci_deploy.id }
   }]
 }
 

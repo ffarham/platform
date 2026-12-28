@@ -14,19 +14,26 @@ variable "platform_domain" {
 }
 
 variable "server_type" {
-  description = "Hetzner server type. CAX = Ampere ARM; images must be built for linux/arm64."
+  description = "Hetzner server type. CPX = AMD x86, so images must be built for linux/amd64."
   type        = string
-  default     = "cax11"
+  default     = "cpx02"
 }
 
 variable "location" {
-  type    = string
-  default = "fsn1"
+  description = "Hetzner location. hel1 (Helsinki) is the cheapest EU location for CPX."
+  type        = string
+  default     = "hel1"
 }
 
 variable "deploy_ssh_public_key" {
   description = "Public half of the CI deploy key (private half lives in 1Password)."
   type        = string
+}
+
+variable "ci_access_service_token_name" {
+  description = "Name of the Cloudflare Access service token CI uses for SSH (created by hand)."
+  type        = string
+  default     = "platform-ci-deploy"
 }
 
 variable "admin_ssh_key_name" {

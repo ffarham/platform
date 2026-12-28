@@ -28,11 +28,13 @@ resource "hcloud_server" "platform" {
     [for k in data.hcloud_ssh_key.admin : k.id],
   )
 
-  user_data = templatefile("${path.module}/cloud-init.yaml.tftpl", {
+  # sensitive() keeps the tunnel token out of plan output, which CI posts
+  # publicly on PRs.
+  user_data = sensitive(templatefile("${path.module}/cloud-init.yaml.tftpl", {
     tunnel_token      = data.cloudflare_zero_trust_tunnel_cloudflared_token.platform.token
     deploy_public_key = trimspace(var.deploy_ssh_public_key)
     admin_public_keys = [for k in data.hcloud_ssh_key.admin : trimspace(k.public_key)]
-  })
+  }))
 
   # GHCR and other registries need IPv4 for outbound pulls.
   public_net {
