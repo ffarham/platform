@@ -64,7 +64,7 @@ What each part does:
 | Component | Role |
 |---|---|
 | **1Password `dev` vault** | Single source of every secret. CI reads it at run time with the read-only `ci` service account. Nothing secret is stored in GitHub except that account's token. |
-| **platform repo (this one)** | Terraform for the server, firewall, tunnel, DNS and Access. Checks PRs without secrets; after merge, plans and applies once you approve the `production` environment. |
+| **platform repo (this one)** | Terraform for the server, firewall, tunnel, DNS and Access. Checks PRs without secrets; plans and applies on merge to main. |
 | **App repos** | Build their own images and deploy over SSH through the tunnel, as the `deploy` user. |
 | **Cloudflare DNS** | Every hostname is a CNAME to the tunnel, proxied, so the server's IP is never published. |
 | **Cloudflare Access** | Lock in front of `ssh.farhamahmad.com`: CI shows the service token, you log in with an emailed code. |
@@ -110,11 +110,12 @@ The project's compose file must publish its port on `127.0.0.1` only, and its CI
 Secrets exist only in jobs running from `main`. Pull requests never receive any, so a branch can't leak credentials whatever it changes.
 
 1. **Open a PR.** `terraform-ci.yml` checks formatting and validates, with no secrets.
-2. **Merge to main** once you've reviewed the code.
-3. **Read the plan.** `terraform-deploy.yml` plans and shows it in the Actions run summary.
-4. **Approve `production`** if the plan looks right. CI re-plans, refuses to continue if anything changed since the plan you read, and applies. If the plan looks wrong, don't approve: open a revert PR instead.
+2. **Merge to main** once you've reviewed the code. Merging is the approval.
+3. **`terraform-deploy.yml` plans and applies**, and shows the plan in the Actions run summary.
 
-CI resolves `op.env` with the 1Password service account `ci`. Its token, `OP_SERVICE_ACCOUNT_TOKEN`, is an **environment secret** on `terraform-plan` and `production`. Both environments only accept runs from `main`, so GitHub hands the token to nothing else.
+To undo a change, revert the PR; the next run applies the revert. Check before merging whether a PR edits `cloud-init.yaml.tftpl` or the server settings: those replace the server, which means a few minutes of downtime (it holds no data, so nothing is lost).
+
+CI resolves `op.env` with the 1Password service account `ci`. Its token, `OP_SERVICE_ACCOUNT_TOKEN`, is an **environment secret** on `production`, which only accepts runs from `main`, so GitHub hands the token to nothing else.
 
 ## Manual setup
 
@@ -160,20 +161,15 @@ In 1Password, create an **SSH Key** item `hetzner-ci-ssh` (New Item → SSH Key 
 ### GitHub
 
 1. **1Password service account:** in the 1Password web app, Developer → Service Accounts → New, named `ci`, with **read-only** access to the `dev` vault. Vault access can't be changed after creation.
-2. **Environments:** two environments, both limited to `main`. `terraform-plan` runs the plan with no approval; `production` runs the apply and needs you:
+2. **`production` environment:** limited to `main`, with no approval (merging is the approval). It exists so the 1Password token reaches only runs from `main`:
    ```bash
-   for env in terraform-plan production; do
-     reviewers='[]'; [ "$env" = production ] && reviewers='[{"type":"User","id":55412683}]'
-     gh api -X PUT repos/ffarham/platform/environments/$env --input - <<EOF
-   {"reviewers":$reviewers,"prevent_self_review":false,
-    "deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
+   gh api -X PUT repos/ffarham/platform/environments/production --input - <<'EOF'
+   {"reviewers":[],"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
    EOF
-     gh api -X POST repos/ffarham/platform/environments/$env/deployment-branch-policies -f name=main -f type=branch
-   done
+   gh api -X POST repos/ffarham/platform/environments/production/deployment-branch-policies -f name=main -f type=branch
    ```
-3. **Environment secrets:** store the service account's token on both environments, never as a repo secret (a repo secret reaches every branch):
+3. **Environment secret:** store the service account's token on `production`, never as a repo secret (a repo secret reaches every branch):
    ```bash
-   gh secret set OP_SERVICE_ACCOUNT_TOKEN --repo ffarham/platform --env terraform-plan
    gh secret set OP_SERVICE_ACCOUNT_TOKEN --repo ffarham/platform --env production
    ```
 
