@@ -115,7 +115,7 @@ All applies run in CI (`.github/workflows/terraform.yml`):
 
 CI resolves `op.env` with the 1Password service account `ci` (read-only on the `dev` vault). Its token is the repo secret `OP_SERVICE_ACCOUNT_TOKEN`, the only secret kept in GitHub.
 
-Set up by hand, not by Terraform (Terraform needs them before it can run): the Cloudflare API token, the R2 bucket `terraform-state` and its access keys, the CI deploy SSH key, the CI Access service token `platform-ci-deploy` (Cloudflare Zero Trust → Access → Service credentials; Terraform looks it up by name), and the `ci` service account. The 1Password items are `hetzner-api`, `cloudflare-api` (with `account_id`, `zone_id`), `cloudflare-r2-api`, `hetzner-ci-ssh` (an SSH Key item) and `cloudflare-access-ci` (`client_id`, `client_secret`); see `op.env` for field names.
+Set up by hand, not by Terraform (Terraform needs them before it can run): the Cloudflare API token, the R2 bucket `terraform-state` and its access keys, the CI deploy SSH key, the CI Access service token `platform-ci-deploy` (Cloudflare Zero Trust → Access → Service credentials; Terraform looks it up by name), and the `ci` service account. The 1Password items are `hetzner-api`, `cloudflare-api` (with `account_id`, `zone_id`), `cloudflare-r2-api`, `hetzner-ci-ssh` (an SSH Key item) and `cloudflare-access-ci` (`client_id`, `credential`); see `op.env` for field names.
 
 Check it worked: the Cloudflare dashboard shows the `platform` tunnel as Healthy within a few minutes, and `https://api.farhamahmad.com` returns 404 from the tunnel instead of 530.
 
