@@ -149,7 +149,8 @@ Terraform can't create the credentials it runs with, so these are done by hand, 
 2. **R2 state bucket:** R2 → Create bucket `terraform-state` (location: Western Europe, Standard storage).
 3. **R2 API token:** R2 → Manage API tokens → Create, with **Object Read & Write** limited to the `terraform-state` bucket. Save it as `cloudflare-r2-api`. The `endpoint` is `https://<account_id>.r2.cloudflarestorage.com`.
 4. **CI service token:** Zero Trust → Access → Service credentials → Service Tokens → Create, named exactly `platform-ci-deploy`, with a 1-year duration. The secret is shown once. Save it as `cloudflare-access-ci` (`client_id`, `credential`) and set the item's expiry date. Terraform looks the token up by name and attaches the CI policy to it.
-5. Delete any old DNS record for `api.farhamahmad.com` or `ssh.farhamahmad.com`, or the apply fails on the duplicate.
+
+Terraform creates the DNS record for every hostname it routes. If a hostname already has a record Terraform doesn't manage (one made by hand, or left behind after Terraform state was lost), delete it first, or the apply fails on the duplicate.
 
 ### CI deploy key
 
