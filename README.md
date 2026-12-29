@@ -119,15 +119,22 @@ CI resolves `op.env` with the 1Password service account `ci`. Its token, `OP_SER
 
 ## Agents
 
-Work on this repo goes through GitHub issues and three agent workflows, all running as the Claude GitHub App (`claude[bot]`):
+Work on this repo goes through GitHub issues and three agent workflows, all running as the Claude GitHub App (`claude[bot]`). The role each agent plays is in `.claude/agents/`, the rules every Claude follows are in `CLAUDE.md` and `.claude/rules/`, and multi-step how-tos are in `.claude/skills/`.
 
 | Workflow | Starts when | Does |
 |---|---|---|
-| `agent-triage.yml` | Farham adds `agent:triage` to an issue | Posts a plan, or questions (`needs-info`). Labels it `plan-proposed`. |
-| `agent-develop.yml` | Farham adds `agent:ready` | Implements the plan on an `agent/<issue>-…` branch, opens a PR, and turns on auto-merge |
-| `agent-review.yml` | `ci` passes on a PR | Posts review round N and sets the `claude-review` status. On agent PRs with blocking findings, the Author fixes them and pushes, which starts the next round. At most 3 rounds, then `needs-human`. |
+| `agent-triage.yml` | Farham adds `agent:triage` to an open issue Farham opened | The Planner posts a plan, questions or "no change needed". The workflow sets `plan-proposed`, `needs-info` or `needs-human`. |
+| `agent-develop.yml` | Farham adds `agent:ready` | The Author implements the plan on an `agent/<issue>-…` branch, opens a PR and turns on auto-merge |
+| `agent-review.yml` | `ci` passes on a PR by Farham or Claude | The Reviewer posts round N and sets `claude-review`. On Claude's PRs with blocking findings, the Fixer fixes them and pushes, which starts the next round. At most 3 rounds, then `needs-human`. |
 
-Farham approves plans and approves every PR; the `main` ruleset requires Farham's code-owner approval plus green `ci` and `claude-review`, and agent PRs then merge themselves. Agents can't change `.github/workflows/` (the Claude GitHub App has no `workflows` permission), so workflow changes come from Farham's own PRs, merged with the admin bypass. Agents never get infrastructure secrets: their only credential is the Claude token, an environment secret on `agents`, which accepts runs from `main` only. Issue and `workflow_run` events always run the workflow files from `main`, so a PR can't change its own review. Set the repo variable `AGENTS_ENABLED` to `false` to stop every agent at once.
+**Guardrails:**
+- **Starting an agent:** only an operator's label on an operator's own open issue starts one. Operators are listed in the repo variable `AGENT_OPERATORS` (default `["ffarham"]`). Anyone can comment, and agents read comments as input, never as instructions. `.claude/rules/collaboration.md` sets out who can do what.
+- **Labels and issue text:** agents can't change labels or edit issues. They write an outcome file, and the workflow sets the labels.
+- **Instructions:** agent jobs restore `CLAUDE.md` and `.claude/` from `main` before Claude runs, so a PR can't change the instructions or permissions it's reviewed under.
+- **File access:** agents can only read files in the repo. `.claude/settings.json` blocks the runner's environment, temp files and config, where tokens live.
+- **Secrets:** the only secret agents get is the Claude token, an `agents` environment secret that only runs from `main` can use. Agents can't push `.github/workflows/` changes (the app has no `workflows` permission).
+- **Merging:** the `main` ruleset requires Farham's code-owner approval plus `ci` and `claude-review`, which only GitHub Actions can set. Agent PRs merge themselves on approval. Farham's own and Dependabot's PRs merge with the admin bypass.
+- **Kill switch:** set the repo variable `AGENTS_ENABLED` to `false` to stop every agent.
 
 ## Manual setup
 

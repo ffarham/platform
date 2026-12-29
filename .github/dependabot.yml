@@ -1,0 +1,17 @@
+# Weekly update PRs for the pinned GitHub Actions and the Terraform
+# providers. Farham reviews each one and merges with the admin bypass;
+# Dependabot-triggered runs get no secrets, so the review agent skips them.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: terraform
+    directory: /terraform
+    schedule:
+      interval: weekly

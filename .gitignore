@@ -6,3 +6,5 @@ crash.log
 .env
 .env.local
 .DS_Store
+agent-outcome.json
+review-result.json

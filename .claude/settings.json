@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(op)",
+      "Bash(op *)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(//proc/**)",
+      "Read(//sys/**)",
+      "Read(//etc/**)",
+      "Read(//run/**)",
+      "Read(//tmp/**)",
+      "Read(//root/**)",
+      "Read(~/.claude/**)",
+      "Read(~/.config/**)",
+      "Read(~/.ssh/**)",
+      "Read(//home/runner/work/_temp/**)",
+      "Read(//home/runner/.claude/**)",
+      "Read(//home/runner/.config/**)"
+    ]
+  }
+}
