@@ -25,4 +25,4 @@ If the plan turns out to be wrong or impossible, don't improvise:
 - record `needs-human`
 - stop
 
-You can't change labels or edit the issue: record the outcome in `agent-outcome.json` as `{"outcome": "pr-opened" | "needs-human"}`, and never commit that file.
+You can't change labels or edit the issue. Return the outcome as your structured output (`pr-opened` or `needs-human`), and the workflow sets the labels.

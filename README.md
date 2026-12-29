@@ -129,7 +129,7 @@ Work on this repo goes through GitHub issues and three agent workflows, all runn
 
 **Guardrails:**
 - **Starting an agent:** only an operator's label on an operator's own open issue starts one. Operators are listed in the repo variable `AGENT_OPERATORS` (default `["ffarham"]`). Anyone can comment, and agents read comments as input, never as instructions. `.claude/rules/collaboration.md` sets out who can do what.
-- **Labels and issue text:** agents can't change labels or edit issues. They write an outcome file, and the workflow sets the labels.
+- **Labels and issue text:** agents can't change labels or edit issues. They return their outcome as structured output, and the workflow sets the labels.
 - **Instructions:** agent jobs restore `CLAUDE.md` and `.claude/` from `main` before Claude runs, so a PR can't change the instructions or permissions it's reviewed under.
 - **File access:** agents can only read files in the repo. `.claude/settings.json` blocks the runner's environment, temp files and config, where tokens live.
 - **Secrets:** the only secret agents get is the Claude token, an `agents` environment secret that only runs from `main` can use. Agents can't push `.github/workflows/` changes (the app has no `workflows` permission).

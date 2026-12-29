@@ -4,8 +4,8 @@
 # Starts when an operator adds `agent:triage` to an open issue that an operator
 # (or claude[bot]) opened. Operators are listed in the repo variable
 # AGENT_OPERATORS (default: Farham only). The agent can read the repo and comment on the issue;
-# it can't change code, labels, or the issue's text. It records its outcome
-# in a file, and the last step sets the labels.
+# it can't change code, labels, or the issue's text. It returns its outcome
+# as structured output, and the last step sets the labels.
 #
 # Issue events always run this workflow as it is on main, with main checked
 # out, so the instructions and the Claude token (an `agents` environment
@@ -45,32 +45,40 @@ jobs:
         with:
           persist-credentials: false
 
-      # Result files come only from this run's agent, never from the repo.
-      - name: Clear agent result files
-        run: rm -f review-result.json agent-outcome.json
 
-      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+      - id: claude
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           claude_args: |
             --max-turns 30
-            --allowedTools "Read(./**),Glob,Grep,Write(./agent-outcome.json),Bash(gh issue view ${{ github.event.issue.number }} --comments),Bash(gh issue comment ${{ github.event.issue.number }} --body:*)"
+            --json-schema '{"type":"object","properties":{"outcome":{"type":"string","enum":["plan","needs-info","needs-human"]}},"required":["outcome"]}'
+            --allowedTools "Read(./**),Glob,Grep,Bash(gh issue view ${{ github.event.issue.number }} --comments),Bash(gh issue comment ${{ github.event.issue.number }} --body:*)"
           prompt: |
             You are the Planner for ${{ github.repository }}. Follow .claude/agents/planner.md.
 
             Issue: #${{ github.event.issue.number }}
 
-            Instead of changing labels yourself, write your outcome to `agent-outcome.json`
-            in the working directory as {"outcome": "plan"}, {"outcome": "needs-info"} or
-            {"outcome": "needs-human"}. The workflow sets the labels from it.
+            Return your outcome as the structured output: "plan", "needs-info" or
+            "needs-human". The workflow sets the labels from it.
+
+      # Lists any tool calls the agent was refused, so a stuck run explains itself.
+      - name: Report refused tool calls
+        if: always() && steps.claude.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          jq -r '.[] | select(.type == "result") | .permission_denials[]?
+            | "refused: \(.tool_name) \(.tool_input | tostring | .[0:200])"' "$EXECUTION_FILE" 2>/dev/null || true
 
       - name: Set labels from the outcome
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          OUTCOME: ${{ fromJSON(steps.claude.outputs.structured_output || '{}').outcome }}
         run: |
-          outcome=$(jq -r '.outcome // empty' agent-outcome.json 2>/dev/null || true)
+          outcome="$OUTCOME"
           case "$outcome" in
             plan)       add=plan-proposed ;;
             needs-info) add=needs-info ;;

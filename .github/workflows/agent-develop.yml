@@ -4,8 +4,8 @@
 # Starts when an operator adds `agent:ready` to an open issue that an operator
 # (or claude[bot]) opened. Operators are listed in the repo variable
 # AGENT_OPERATORS (default: Farham only). It implements the plan as posted, not whatever the
-# issue says now. It can't change labels or the issue's text; it records its
-# outcome in a file and the last step sets the labels.
+# issue says now. It can't change labels or the issue's text; it returns
+# its outcome as structured output and the last step sets the labels.
 #
 # Issue events always run this workflow as it is on main, with main checked
 # out, so the instructions and the Claude token (an `agents` environment
@@ -46,38 +46,45 @@ jobs:
         with:
           persist-credentials: false
 
-      # Result files come only from this run's agent, never from the repo.
-      - name: Clear agent result files
-        run: rm -f review-result.json agent-outcome.json
-
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: 1.17.3
           terraform_wrapper: false
 
-      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+      - id: claude
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           branch_prefix: "agent/"
           claude_args: |
             --max-turns 60
+            --json-schema '{"type":"object","properties":{"outcome":{"type":"string","enum":["pr-opened","needs-human"]}},"required":["outcome"]}'
             --allowedTools "Read(./**),Glob,Grep,Edit(./**),Write(./**),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git checkout -b agent/*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(terraform fmt:*),Bash(gh issue view ${{ github.event.issue.number }} --comments),Bash(gh issue comment ${{ github.event.issue.number }} --body:*),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr merge --auto --squash:*)"
           prompt: |
             You are the Author for ${{ github.repository }}. Follow .claude/agents/author.md.
 
             Issue: #${{ github.event.issue.number }}
 
-            Instead of changing labels yourself, write your outcome to `agent-outcome.json`
-            in the working directory as {"outcome": "pr-opened"} or {"outcome": "needs-human"},
-            and don't commit that file. The workflow sets the labels from it.
+            Return your outcome as the structured output: "pr-opened" or "needs-human".
+            The workflow sets the labels from it.
+
+      # Lists any tool calls the agent was refused, so a stuck run explains itself.
+      - name: Report refused tool calls
+        if: always() && steps.claude.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          jq -r '.[] | select(.type == "result") | .permission_denials[]?
+            | "refused: \(.tool_name) \(.tool_input | tostring | .[0:200])"' "$EXECUTION_FILE" 2>/dev/null || true
 
       - name: Set labels from the outcome
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          OUTCOME: ${{ fromJSON(steps.claude.outputs.structured_output || '{}').outcome }}
         run: |
-          outcome=$(jq -r '.outcome // empty' agent-outcome.json 2>/dev/null || true)
+          outcome="$OUTCOME"
           case "$outcome" in
             pr-opened)
               gh issue edit "$ISSUE" --repo "$REPO" --remove-label agent:ready --remove-label plan-proposed ;;
