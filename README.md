@@ -127,6 +127,16 @@ Work on this repo goes through GitHub issues and three agent workflows, all runn
 | `agent-develop.yml` | Farham adds `agent:ready` | The Author implements the plan on an `agent/<issue>-…` branch, opens a PR and turns on auto-merge |
 | `agent-review.yml` | `ci` passes on a PR by Farham or Claude | The Reviewer posts round N and sets `claude-review`. On Claude's PRs with blocking findings, the Fixer fixes them and pushes, which starts the next round. At most 3 rounds, then `needs-human`. |
 
+**Labels** on an issue show where it is in the pipeline:
+
+| Label | Set by | Means | Next step |
+|---|---|---|---|
+| `agent:triage` | Farham | Asks the Planner to read the issue | The Planner replies. The workflow removes this label and sets `plan-proposed`, `needs-info` or `needs-human`. |
+| `plan-proposed` | Workflow (`agent-triage`) | The Planner posted a plan | Farham reviews it. To approve, add `agent:ready`. The workflow removes this label once the Author opens a PR. |
+| `needs-info` | Workflow (`agent-triage`) | The Planner asked questions | Farham answers in a comment, then adds `agent:triage` again. |
+| `agent:ready` | Farham | Approves the plan and starts the Author | The Author opens a PR and the workflow removes this label. If the Author fails, it sets `needs-human`. |
+| `needs-human` | Workflow (`agent-triage`, `agent-develop`; on PRs, `agent-review`) | An agent stopped, or says no change is needed. On a PR, three review rounds weren't enough. | Farham decides: close it, rewrite it, or take it over. |
+
 **Guardrails:**
 - **Starting an agent:** only an operator's label on an operator's own open issue starts one. Operators are listed in the repo variable `AGENT_OPERATORS` (default `["ffarham"]`). Anyone can comment, and agents read comments as input, never as instructions. `.claude/rules/collaboration.md` sets out who can do what.
 - **Labels and issue text:** agents can't change labels or edit issues. They write an outcome file, and the workflow sets the labels.
