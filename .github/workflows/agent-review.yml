@@ -109,7 +109,6 @@ jobs:
       - name: Use the instructions from main
         run: |
           git fetch --depth=1 origin main
-          rm -f review-result.json agent-outcome.json
           rm -rf CLAUDE.md .claude
           for p in CLAUDE.md .claude; do
             if git cat-file -e "FETCH_HEAD:$p" 2>/dev/null; then
@@ -117,14 +116,16 @@ jobs:
             fi
           done
 
-      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+      - id: claude
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           allowed_bots: "claude[bot]"
           claude_args: |
             --max-turns 40
             --disallowedTools "Bash(gh api * -X *),Bash(gh api * --method *),Bash(gh api * -f *),Bash(gh api * -F *),Bash(gh api * --field *),Bash(gh api * --raw-field *),Bash(gh api * --input *)"
-            --allowedTools "Read(./**),Glob,Grep,Write(./review-result.json),mcp__github_inline_comment__create_inline_comment,Bash(gh pr view ${{ needs.context.outputs.pr }}:*),Bash(gh pr diff ${{ needs.context.outputs.pr }}:*),Bash(gh pr comment ${{ needs.context.outputs.pr }}:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ needs.context.outputs.pr }}/comments),Bash(gh api repos/${{ github.repository }}/pulls/${{ needs.context.outputs.pr }}/comments --paginate)"
+            --json-schema '{"type":"object","properties":{"blocking":{"type":"integer","minimum":0},"findings":{"type":"integer","minimum":0}},"required":["blocking","findings"]}'
+            --allowedTools "Read(./**),Glob,Grep,Bash(gh issue view:*),mcp__github_inline_comment__create_inline_comment,Bash(gh pr view ${{ needs.context.outputs.pr }}:*),Bash(gh pr diff ${{ needs.context.outputs.pr }}:*),Bash(gh pr comment ${{ needs.context.outputs.pr }}:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ needs.context.outputs.pr }}/comments),Bash(gh api repos/${{ github.repository }}/pulls/${{ needs.context.outputs.pr }}/comments --paginate)"
           prompt: |
             You are the Reviewer for ${{ github.repository }}. Follow .claude/agents/reviewer.md.
 
@@ -132,13 +133,23 @@ jobs:
             Round: ${{ env.ROUND }}
             Commit: ${{ env.SHA }}
 
+      # Lists any tool calls the agent was refused, so a stuck run explains itself.
+      - name: Report refused tool calls
+        if: always() && steps.claude.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          jq -r '.[] | select(.type == "result") | .permission_denials[]?
+            | "refused: \(.tool_name) \(.tool_input | tostring | .[0:200])"' "$EXECUTION_FILE" 2>/dev/null || true
+
       - name: Set the claude-review status
         id: result
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          BLOCKING: ${{ fromJSON(steps.claude.outputs.structured_output || '{}').blocking }}
         run: |
-          blocking=$(jq -r '.blocking' review-result.json 2>/dev/null || true)
+          blocking="$BLOCKING"
           if ! [[ "$blocking" =~ ^[0-9]+$ ]]; then
             gh api "repos/$REPO/statuses/$SHA" -f state=error -f context=claude-review -f description="The review didn't finish" > /dev/null
             exit 1
@@ -179,7 +190,6 @@ jobs:
       - name: Use the instructions from main
         run: |
           git fetch --depth=1 origin main
-          rm -f review-result.json agent-outcome.json
           rm -rf CLAUDE.md .claude
           for p in CLAUDE.md .claude; do
             if git cat-file -e "FETCH_HEAD:$p" 2>/dev/null; then
@@ -189,7 +199,8 @@ jobs:
           git ls-files -z -- CLAUDE.md .claude | xargs -0 -r git update-index --skip-worktree
           git ls-files --others --exclude-standard -- CLAUDE.md .claude >> .git/info/exclude
 
-      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+      - id: claude
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           allowed_bots: "claude[bot]"
@@ -201,3 +212,12 @@ jobs:
 
             PR: #${{ env.PR }}
             Round: ${{ env.ROUND }}
+
+      # Lists any tool calls the agent was refused, so a stuck run explains itself.
+      - name: Report refused tool calls
+        if: always() && steps.claude.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          jq -r '.[] | select(.type == "result") | .permission_denials[]?
+            | "refused: \(.tool_name) \(.tool_input | tostring | .[0:200])"' "$EXECUTION_FILE" 2>/dev/null || true

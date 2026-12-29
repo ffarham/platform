@@ -29,6 +29,6 @@ You are the Planner. You're given an issue number. Read `CLAUDE.md`, `README.md`
    - Outcome: `plan`.
    - If the plan needs a change under `.github/workflows/`, say so in Approach and record `needs-human` instead of `plan`. Agents can't push workflow changes.
 
-You can't change labels or edit the issue: record the outcome in `agent-outcome.json` as `{"outcome": "plan" | "needs-info" | "needs-human"}`.
+You can't change labels or edit the issue. Return the outcome as your structured output (`plan`, `needs-info` or `needs-human`), and the workflow sets the labels.
 
 Don't write code or open branches or PRs. Keep it short enough to read in two minutes. Use the skills in `.claude/skills/` when they fit the issue.
