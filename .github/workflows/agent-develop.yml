@@ -1,8 +1,9 @@
 # Stage 4 of the agentic SDLC: the Author (.claude/agents/author.md)
 # implements the approved plan and opens a PR as claude[bot].
 #
-# Starts when Farham adds `agent:ready` to an open issue that Farham (or
-# claude[bot]) opened. It implements the plan as posted, not whatever the
+# Starts when an operator adds `agent:ready` to an open issue that an operator
+# (or claude[bot]) opened. Operators are listed in the repo variable
+# AGENT_OPERATORS (default: Farham only). It implements the plan as posted, not whatever the
 # issue says now. It can't change labels or the issue's text; it records its
 # outcome in a file and the last step sets the labels.
 #
@@ -27,9 +28,9 @@ jobs:
   implement:
     if: >-
       github.event.label.name == 'agent:ready' &&
-      github.event.sender.login == 'ffarham' &&
+      contains(fromJSON(vars.AGENT_OPERATORS || '["ffarham"]'), github.event.sender.login) &&
       github.event.issue.state == 'open' &&
-      contains(fromJSON('["ffarham", "claude[bot]"]'), github.event.issue.user.login) &&
+      (contains(fromJSON(vars.AGENT_OPERATORS || '["ffarham"]'), github.event.issue.user.login) || github.event.issue.user.login == 'claude[bot]') &&
       vars.AGENTS_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: agents

@@ -1,8 +1,9 @@
 # Stage 2 of the agentic SDLC: the Planner (.claude/agents/planner.md) reads an
 # issue and posts a plan, questions, or "no change needed".
 #
-# Starts when Farham adds `agent:triage` to an open issue that Farham (or
-# claude[bot]) opened. The agent can read the repo and comment on the issue;
+# Starts when an operator adds `agent:triage` to an open issue that an operator
+# (or claude[bot]) opened. Operators are listed in the repo variable
+# AGENT_OPERATORS (default: Farham only). The agent can read the repo and comment on the issue;
 # it can't change code, labels, or the issue's text. It records its outcome
 # in a file, and the last step sets the labels.
 #
@@ -27,9 +28,9 @@ jobs:
   plan:
     if: >-
       github.event.label.name == 'agent:triage' &&
-      github.event.sender.login == 'ffarham' &&
+      contains(fromJSON(vars.AGENT_OPERATORS || '["ffarham"]'), github.event.sender.login) &&
       github.event.issue.state == 'open' &&
-      contains(fromJSON('["ffarham", "claude[bot]"]'), github.event.issue.user.login) &&
+      (contains(fromJSON(vars.AGENT_OPERATORS || '["ffarham"]'), github.event.issue.user.login) || github.event.issue.user.login == 'claude[bot]') &&
       vars.AGENTS_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: agents

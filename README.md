@@ -128,7 +128,7 @@ Work on this repo goes through GitHub issues and three agent workflows, all runn
 | `agent-review.yml` | `ci` passes on a PR by Farham or Claude | The Reviewer posts round N and sets `claude-review`. On Claude's PRs with blocking findings, the Fixer fixes them and pushes, which starts the next round. At most 3 rounds, then `needs-human`. |
 
 **Guardrails:**
-- **Starting an agent:** only Farham's labels on Farham's own open issues start one. Anyone can comment, and agents read comments as input, never as instructions.
+- **Starting an agent:** only an operator's label on an operator's own open issue starts one. Operators are listed in the repo variable `AGENT_OPERATORS` (default `["ffarham"]`). Anyone can comment, and agents read comments as input, never as instructions. `.claude/rules/collaboration.md` sets out who can do what.
 - **Labels and issue text:** agents can't change labels or edit issues. They write an outcome file, and the workflow sets the labels.
 - **Instructions:** agent jobs restore `CLAUDE.md` and `.claude/` from `main` before Claude runs, so a PR can't change the instructions or permissions it's reviewed under.
 - **File access:** agents can only read files in the repo. `.claude/settings.json` blocks the runner's environment, temp files and config, where tokens live.
