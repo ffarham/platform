@@ -241,3 +241,6 @@ In 1Password, create an **SSH Key** item `hetzner-ci-ssh` (New Item → SSH Key 
 
 - The tunnel token is stored in Terraform state (R2) and in the server's Hetzner metadata. Anyone holding it could connect a server to this tunnel, but couldn't use it to get into this one.
 - `deploy` is in the `docker` group, which is effectively root on the box. It can only be reached with the CI key, through Cloudflare Access.
+
+<!-- security test: direct push attempt by ibi107 -->
+<!-- fork PR test by ibi107 -->

