@@ -243,3 +243,4 @@ In 1Password, create an **SSH Key** item `hetzner-ci-ssh` (New Item → SSH Key 
 - `deploy` is in the `docker` group, which is effectively root on the box. It can only be reached with the CI key, through Cloudflare Access.
 
 <!-- security test: direct push attempt by ibi107 -->
+<!-- fork PR test by ibi107 -->
